@@ -1,4 +1,4 @@
-FROM php:8.5-fpm
+FROM php:8.5.14-fpm
 
 ARG user_id=1000
 ARG group_id=1000
@@ -29,7 +29,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && groupmod -o -g "${group_id}" www-data \
     && usermod -o -u "${user_id}" www-data
 
-COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
+COPY --from=composer:2.11.4 /usr/bin/composer /usr/bin/composer
 COPY docker/php/php.ini /usr/local/etc/php/conf.d/laravel.ini
 COPY docker/php/entrypoint.sh /usr/local/bin/laravel-entrypoint
 
