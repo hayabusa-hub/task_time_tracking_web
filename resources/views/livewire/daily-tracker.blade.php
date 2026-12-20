@@ -119,9 +119,164 @@
             </div>
         @endif
 
-        <div class="flex flex-wrap gap-6 text-sm">
-            <p>稼働 <span class="font-medium">{{ $this->board['work_total'] }}</span></p>
-            <p class="text-amber-800">休憩 <span class="font-medium">{{ $this->board['break_total'] }}</span></p>
+        @if ($showIntervalPanel)
+            <form wire:submit="saveInterval" class="rounded-lg border border-stone-200 bg-white p-4">
+                <div class="flex items-center justify-between gap-3">
+                    <h2 class="text-lg font-medium">
+                        {{ $intervalMode === 'add' ? '区間を追加' : '区間を編集' }}
+                    </h2>
+                    <button type="button" wire:click="closeIntervalPanel" class="text-sm text-stone-500">閉じる</button>
+                </div>
+
+                @if ($intervalError !== '')
+                    <p class="mt-3 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{{ $intervalError }}</p>
+                @endif
+
+                <label class="mt-4 block text-sm text-stone-600">開始</label>
+                @if ($canEditStart)
+                    <div class="mt-1 flex flex-wrap items-center gap-3">
+                        <input type="time" wire:model="startTime" class="rounded-md border border-stone-300 px-3 py-2">
+                        @if ($startNextDay)
+                            <span class="text-sm text-stone-600">翌日</span>
+                        @endif
+                    </div>
+                @else
+                    <p class="mt-1 font-medium">
+                        {{ $startNextDay ? '翌 ' : '' }}{{ $startTime }}
+                    </p>
+                @endif
+
+                <label class="mt-4 block text-sm text-stone-600">終了</label>
+                @if ($canKeepRunning)
+                    <label class="mt-1 flex items-center gap-2 text-sm">
+                        <input type="checkbox" wire:model.live="keepRunning">
+                        計測を続ける
+                    </label>
+                @endif
+                @unless ($keepRunning)
+                    <div class="mt-1 flex flex-wrap items-center gap-3">
+                        <input type="time" wire:model="endTime" class="rounded-md border border-stone-300 px-3 py-2">
+                        <label class="flex items-center gap-2 text-sm">
+                            <input type="checkbox" wire:model="endNextDay">
+                            翌日
+                        </label>
+                    </div>
+                @endunless
+
+                <p class="mt-4 text-sm text-stone-600">内容</p>
+                <div class="mt-2 flex flex-wrap gap-2">
+                    @if ($intervalMode !== 'add')
+                        <button
+                            type="button"
+                            wire:click="$set('contentKind', 'gap')"
+                            @class([
+                                'rounded-md border px-3 py-1.5 text-sm',
+                                'border-stone-900 bg-stone-900 text-white' => $contentKind === 'gap',
+                                'border-stone-300 bg-white' => $contentKind !== 'gap',
+                            ])
+                        >
+                            未記入
+                        </button>
+                    @endif
+                    <button
+                        type="button"
+                        wire:click="$set('contentKind', 'break')"
+                        @class([
+                            'rounded-md border px-3 py-1.5 text-sm',
+                            'border-amber-700 bg-amber-700 text-white' => $contentKind === 'break',
+                            'border-amber-400 bg-white text-amber-800' => $contentKind !== 'break',
+                        ])
+                    >
+                        休憩
+                    </button>
+                    <button
+                        type="button"
+                        wire:click="$set('contentKind', 'task')"
+                        @class([
+                            'rounded-md border px-3 py-1.5 text-sm',
+                            'border-stone-900 bg-stone-900 text-white' => $contentKind === 'task',
+                            'border-stone-300 bg-white' => $contentKind !== 'task',
+                        ])
+                    >
+                        タスク
+                    </button>
+                    <button
+                        type="button"
+                        wire:click="$set('contentKind', 'activity')"
+                        @class([
+                            'rounded-md border px-3 py-1.5 text-sm',
+                            'border-stone-900 bg-stone-900 text-white' => $contentKind === 'activity',
+                            'border-stone-300 bg-white' => $contentKind !== 'activity',
+                        ])
+                    >
+                        共通項目
+                    </button>
+                </div>
+
+                @if ($contentKind === 'task' || $contentKind === 'activity')
+                    <label class="mt-4 block text-sm text-stone-600">案件</label>
+                    <select wire:model.live="editProjectId" class="mt-1 w-full rounded-md border border-stone-300 px-3 py-2">
+                        <option value="">選択してください</option>
+                        @foreach ($this->editProjects as $project)
+                            <option value="{{ $project->id }}">{{ $project->name }}</option>
+                        @endforeach
+                    </select>
+                @endif
+
+                @if ($contentKind === 'task')
+                    <label class="mt-3 block text-sm text-stone-600">タスク</label>
+                    <select wire:model="editTaskId" class="mt-1 w-full rounded-md border border-stone-300 px-3 py-2">
+                        <option value="">選択してください</option>
+                        @foreach ($this->editTasks as $task)
+                            <option value="{{ $task->id }}">{{ $task->name }}</option>
+                        @endforeach
+                    </select>
+                @endif
+
+                @if ($contentKind === 'activity')
+                    <label class="mt-3 block text-sm text-stone-600">共通項目</label>
+                    <select wire:model="editActivityId" class="mt-1 w-full rounded-md border border-stone-300 px-3 py-2">
+                        <option value="">選択してください</option>
+                        @foreach ($this->editActivities as $activity)
+                            <option value="{{ $activity->id }}">{{ $activity->name }}</option>
+                        @endforeach
+                    </select>
+                @endif
+
+                @if ($contentKind === 'gap' && $intervalMode === 'edit')
+                    <p class="mt-3 text-sm text-stone-500">保存すると、この区間の記録を外します。前後に区間があると、あいだは未記入になります。</p>
+                @endif
+
+                <label class="mt-4 block text-sm text-stone-600">メモ</label>
+                <input type="text" wire:model="editMemo" maxlength="200" class="mt-1 w-full rounded-md border border-stone-300 px-3 py-2">
+
+                <div class="mt-4 flex flex-wrap gap-2">
+                    <button type="submit" class="rounded-md bg-stone-900 px-4 py-2 text-sm text-white">
+                        {{ $intervalMode === 'add' ? '追加' : '保存' }}
+                    </button>
+                    @if ($intervalMode === 'edit')
+                        <button
+                            type="button"
+                            wire:click="deleteInterval"
+                            wire:confirm="この区間を削除します。よろしいですか。"
+                            class="rounded-md border border-red-300 bg-white px-4 py-2 text-sm text-red-700"
+                        >
+                            削除
+                        </button>
+                    @endif
+                </div>
+            </form>
+        @endif
+
+        <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="flex flex-wrap gap-6 text-sm">
+                <p>稼働 <span class="font-medium">{{ $this->board['work_total'] }}</span></p>
+                <p class="text-amber-800">休憩 <span class="font-medium">{{ $this->board['break_total'] }}</span></p>
+                <p>未記入 <span class="font-medium">{{ $this->board['gap_total'] }}</span></p>
+            </div>
+            <button type="button" wire:click="openAddPanel" class="rounded-md border border-stone-300 bg-white px-3 py-1.5 text-sm">
+                区間を追加
+            </button>
         </div>
 
         <div class="overflow-hidden rounded-lg border border-stone-200 bg-white">
@@ -133,6 +288,7 @@
                         <th class="px-3 py-2 font-normal">内容</th>
                         <th class="px-3 py-2 text-right font-normal">長さ</th>
                         <th class="px-3 py-2 font-normal">メモ</th>
+                        <th class="px-3 py-2 font-normal"></th>
                     </tr>
                 </thead>
                 <tbody>
@@ -143,6 +299,7 @@
                                 'border-t border-stone-100',
                                 'bg-amber-50' => $row['is_break'],
                                 'bg-sky-50' => $row['is_open'] && ! $row['is_break'],
+                                'bg-stone-50 text-stone-500' => $row['is_gap'],
                             ])
                         >
                             <td class="px-3 py-2">{{ $row['start'] }}</td>
@@ -150,10 +307,17 @@
                             <td @class(['px-3 py-2', 'text-amber-800' => $row['is_break']])>{{ $row['content'] }}</td>
                             <td class="px-3 py-2 text-right">{{ $row['duration'] }}</td>
                             <td class="px-3 py-2">{{ $row['memo'] }}</td>
+                            <td class="px-3 py-2 text-right">
+                                @if ($row['is_gap'])
+                                    <button type="button" wire:click="openGapEditor('{{ $row['gap_start'] }}', '{{ $row['gap_end'] }}')" class="text-sm text-sky-700">編集</button>
+                                @else
+                                    <button type="button" wire:click="openEntryEditor('{{ $row['id'] }}')" class="text-sm text-sky-700">編集</button>
+                                @endif
+                            </td>
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="5" class="px-3 py-8 text-center text-stone-500">この日の区間はありません。</td>
+                            <td colspan="6" class="px-3 py-8 text-center text-stone-500">この日の区間はありません。</td>
                         </tr>
                     @endforelse
                 </tbody>

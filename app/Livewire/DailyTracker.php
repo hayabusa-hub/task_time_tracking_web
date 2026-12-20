@@ -6,7 +6,10 @@ use App\Enums\TaskStatus;
 use App\Models\Activity;
 use App\Models\Project;
 use App\Models\Task;
+use App\Models\TimeEntry;
 use App\Tracking\DailyBoard;
+use App\Tracking\IntervalEditor;
+use App\Tracking\TimeFormatter;
 use App\Tracking\WorkClock;
 use App\Tracking\WorkDayService;
 use Carbon\CarbonImmutable;
@@ -32,14 +35,60 @@ class DailyTracker extends Component
 
     public string $newTaskName = '';
 
+    public bool $showIntervalPanel = false;
+
+    public string $intervalMode = '';
+
+    public string $editingEntryId = '';
+
+    public string $gapStart = '';
+
+    public string $gapEnd = '';
+
+    public string $startTime = '';
+
+    public bool $startNextDay = false;
+
+    public bool $canEditStart = false;
+
+    public string $endTime = '';
+
+    public bool $endNextDay = false;
+
+    public bool $keepRunning = false;
+
+    public bool $canKeepRunning = false;
+
+    public string $contentKind = 'task';
+
+    public string $editProjectId = '';
+
+    public string $editTaskId = '';
+
+    public string $editActivityId = '';
+
+    public string $editMemo = '';
+
+    public string $intervalError = '';
+
     private DailyBoard $dailyBoard;
 
     private WorkDayService $workDay;
 
-    public function boot(DailyBoard $dailyBoard, WorkDayService $workDay): void
-    {
+    private IntervalEditor $intervalEditor;
+
+    private TimeFormatter $formatter;
+
+    public function boot(
+        DailyBoard $dailyBoard,
+        WorkDayService $workDay,
+        IntervalEditor $intervalEditor,
+        TimeFormatter $formatter,
+    ): void {
         $this->dailyBoard = $dailyBoard;
         $this->workDay = $workDay;
+        $this->intervalEditor = $intervalEditor;
+        $this->formatter = $formatter;
     }
 
     public function mount(WorkClock $clock): void
@@ -50,16 +99,19 @@ class DailyTracker extends Component
     public function previousDay(): void
     {
         $this->selectedDate = CarbonImmutable::parse($this->selectedDate)->subDay()->toDateString();
+        $this->closeIntervalPanel();
     }
 
     public function nextDay(): void
     {
         $this->selectedDate = CarbonImmutable::parse($this->selectedDate)->addDay()->toDateString();
+        $this->closeIntervalPanel();
     }
 
     public function goToday(WorkClock $clock): void
     {
         $this->selectedDate = $clock->today()->toDateString();
+        $this->closeIntervalPanel();
     }
 
     public function openStartPanel(WorkDayService $workDay): void
@@ -68,6 +120,7 @@ class DailyTracker extends Component
         $this->memo = '';
         $this->newTaskName = '';
         $this->selectedTaskId = '';
+        $this->closeIntervalPanel();
 
         $suggested = $this->suggestedProjectId($workDay);
         $this->selectedProjectId = $suggested ?? '';
@@ -81,6 +134,11 @@ class DailyTracker extends Component
     public function updatedSelectedProjectId(): void
     {
         $this->selectedTaskId = '';
+    }
+
+    public function updatedEditProjectId(): void
+    {
+        $this->editTaskId = '';
     }
 
     public function startSelected(WorkDayService $workDay): void
@@ -168,6 +226,151 @@ class DailyTracker extends Component
         unset($this->board);
     }
 
+    public function openAddPanel(): void
+    {
+        $this->resetIntervalForm();
+        $this->showStartPanel = false;
+        $this->showIntervalPanel = true;
+        $this->intervalMode = 'add';
+        $this->canEditStart = true;
+        $this->contentKind = 'task';
+        $this->editProjectId = $this->suggestedProjectId($this->workDay) ?? '';
+        $this->startTime = '09:00';
+        $this->endTime = '10:00';
+    }
+
+    public function openEntryEditor(string $entryId): void
+    {
+        $entry = TimeEntry::query()->with(['task', 'activity'])->findOrFail($entryId);
+        $workDate = CarbonImmutable::parse($this->selectedDate)->startOfDay();
+
+        $this->resetIntervalForm();
+        $this->showStartPanel = false;
+        $this->showIntervalPanel = true;
+        $this->intervalMode = 'edit';
+        $this->editingEntryId = $entry->id;
+        $this->canEditStart = $this->intervalEditor->isFirstOfDay($entry);
+        $this->startTime = $this->formatter->clockValue($entry->started_at);
+        $this->startNextDay = $entry->started_at->toDateString() > $workDate->toDateString();
+        $this->canKeepRunning = $entry->ended_at === null;
+        $this->keepRunning = $entry->ended_at === null;
+        $this->endTime = $entry->ended_at === null ? '' : $this->formatter->clockValue($entry->ended_at);
+        $this->endNextDay = $entry->ended_at !== null && $entry->ended_at->toDateString() > $workDate->toDateString();
+        $this->editMemo = $entry->memo;
+        $this->fillContentFromEntry($entry);
+    }
+
+    public function openGapEditor(string $gapStart, string $gapEnd): void
+    {
+        $workDate = CarbonImmutable::parse($this->selectedDate)->startOfDay();
+        $start = CarbonImmutable::parse($gapStart);
+        $end = CarbonImmutable::parse($gapEnd);
+
+        $this->resetIntervalForm();
+        $this->showStartPanel = false;
+        $this->showIntervalPanel = true;
+        $this->intervalMode = 'gap';
+        $this->gapStart = $start->toDateTimeString();
+        $this->gapEnd = $end->toDateTimeString();
+        $this->canEditStart = false;
+        $this->startTime = $this->formatter->clockValue($start);
+        $this->startNextDay = $start->toDateString() > $workDate->toDateString();
+        $this->endTime = $this->formatter->clockValue($end);
+        $this->endNextDay = $end->toDateString() > $workDate->toDateString();
+        $this->contentKind = 'gap';
+        $this->editProjectId = $this->suggestedProjectId($this->workDay) ?? '';
+    }
+
+    public function closeIntervalPanel(): void
+    {
+        $this->showIntervalPanel = false;
+        $this->resetIntervalForm();
+    }
+
+    public function saveInterval(): void
+    {
+        $this->intervalError = '';
+        $workDate = CarbonImmutable::parse($this->selectedDate)->startOfDay();
+        $work = $this->workPayload();
+
+        if ($this->intervalMode === 'add') {
+            $startedAt = $this->formatter->at($workDate, $this->startTime, false);
+            $endedAt = $this->formatter->at($workDate, $this->endTime, $this->endNextDay);
+
+            if ($startedAt === null || $endedAt === null) {
+                $this->intervalError = '時刻は 09:15 のように入力してください。';
+
+                return;
+            }
+
+            $error = $this->intervalEditor->add($workDate, $startedAt, $endedAt, $work);
+        } elseif ($this->intervalMode === 'gap') {
+            $endedAt = $this->formatter->at($workDate, $this->endTime, $this->endNextDay);
+
+            if ($endedAt === null) {
+                $this->intervalError = '終了時刻を入力してください。';
+
+                return;
+            }
+
+            $error = $this->intervalEditor->editGap(
+                $workDate,
+                CarbonImmutable::parse($this->gapStart),
+                CarbonImmutable::parse($this->gapEnd),
+                $endedAt,
+                $this->contentKind === 'gap',
+                $work,
+            );
+        } else {
+            $entry = TimeEntry::query()->findOrFail($this->editingEntryId);
+            $startedAt = $this->canEditStart
+                ? $this->formatter->at($workDate, $this->startTime, $this->startNextDay)
+                : null;
+            $endedAt = $this->keepRunning ? null : $this->formatter->at($workDate, $this->endTime, $this->endNextDay);
+
+            if ($this->canEditStart && $startedAt === null) {
+                $this->intervalError = '時刻は 09:15 のように入力してください。';
+
+                return;
+            }
+
+            if (! $this->keepRunning && $endedAt === null) {
+                $this->intervalError = '終了時刻を入力してください。';
+
+                return;
+            }
+
+            $error = $this->intervalEditor->update(
+                $entry,
+                $startedAt,
+                $endedAt,
+                $this->contentKind === 'gap',
+                $work,
+            );
+        }
+
+        if ($error !== null) {
+            $this->intervalError = $error;
+
+            return;
+        }
+
+        $this->closeIntervalPanel();
+        unset($this->board);
+    }
+
+    public function deleteInterval(): void
+    {
+        if ($this->editingEntryId === '') {
+            return;
+        }
+
+        $entry = TimeEntry::query()->findOrFail($this->editingEntryId);
+        $this->intervalEditor->delete($entry);
+        $this->closeIntervalPanel();
+        unset($this->board);
+    }
+
     /**
      * @return array<string, mixed>
      */
@@ -227,6 +430,70 @@ class DailyTracker extends Component
             ->all();
     }
 
+    /**
+     * @return list<Project>
+     */
+    #[Computed]
+    public function editProjects(): array
+    {
+        return Project::query()
+            ->where(function ($query): void {
+                $query->where('unused', false);
+                if ($this->editProjectId !== '') {
+                    $query->orWhere('id', $this->editProjectId);
+                }
+            })
+            ->orderBy('display_order')
+            ->orderBy('id')
+            ->get()
+            ->all();
+    }
+
+    /**
+     * @return list<Task>
+     */
+    #[Computed]
+    public function editTasks(): array
+    {
+        if ($this->editProjectId === '') {
+            return [];
+        }
+
+        $keepTaskId = $this->editTaskId;
+
+        return Task::query()
+            ->where('project_id', $this->editProjectId)
+            ->where(function ($query) use ($keepTaskId): void {
+                $query->whereIn('status', [TaskStatus::InProgress->value, TaskStatus::NotStarted->value]);
+                if ($keepTaskId !== '') {
+                    $query->orWhere('id', $keepTaskId);
+                }
+            })
+            ->orderBy('display_order')
+            ->orderBy('id')
+            ->get()
+            ->all();
+    }
+
+    /**
+     * @return list<Activity>
+     */
+    #[Computed]
+    public function editActivities(): array
+    {
+        return Activity::query()
+            ->where(function ($query): void {
+                $query->where('unused', false);
+                if ($this->editActivityId !== '') {
+                    $query->orWhere('id', $this->editActivityId);
+                }
+            })
+            ->orderBy('display_order')
+            ->orderBy('id')
+            ->get()
+            ->all();
+    }
+
     public function render(): View
     {
         return view('livewire.daily-tracker');
@@ -249,5 +516,61 @@ class DailyTracker extends Component
             ->orderBy('display_order')
             ->orderBy('id')
             ->value('id');
+    }
+
+    private function resetIntervalForm(): void
+    {
+        $this->intervalMode = '';
+        $this->editingEntryId = '';
+        $this->gapStart = '';
+        $this->gapEnd = '';
+        $this->startTime = '';
+        $this->startNextDay = false;
+        $this->canEditStart = false;
+        $this->endTime = '';
+        $this->endNextDay = false;
+        $this->keepRunning = false;
+        $this->canKeepRunning = false;
+        $this->contentKind = 'task';
+        $this->editProjectId = '';
+        $this->editTaskId = '';
+        $this->editActivityId = '';
+        $this->editMemo = '';
+        $this->intervalError = '';
+    }
+
+    private function fillContentFromEntry(TimeEntry $entry): void
+    {
+        if ($entry->is_break) {
+            $this->contentKind = 'break';
+
+            return;
+        }
+
+        if ($entry->activity_id !== null || $entry->activity_name !== '') {
+            $this->contentKind = 'activity';
+            $this->editProjectId = (string) $entry->project_id;
+            $this->editActivityId = (string) $entry->activity_id;
+
+            return;
+        }
+
+        $this->contentKind = 'task';
+        $this->editTaskId = (string) $entry->task_id;
+        $this->editProjectId = (string) ($entry->task?->project_id ?? $entry->project_id);
+    }
+
+    /**
+     * @return array{is_break: bool, task_id: ?string, project_id: ?string, activity_id: ?string, memo: string}
+     */
+    private function workPayload(): array
+    {
+        return [
+            'is_break' => $this->contentKind === 'break',
+            'task_id' => $this->contentKind === 'task' && $this->editTaskId !== '' ? $this->editTaskId : null,
+            'project_id' => $this->editProjectId !== '' ? $this->editProjectId : null,
+            'activity_id' => $this->contentKind === 'activity' && $this->editActivityId !== '' ? $this->editActivityId : null,
+            'memo' => $this->editMemo,
+        ];
     }
 }

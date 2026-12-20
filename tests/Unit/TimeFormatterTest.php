@@ -3,6 +3,7 @@
 namespace Tests\Unit;
 
 use App\Tracking\TimeFormatter;
+use Carbon\CarbonImmutable;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -43,5 +44,33 @@ class TimeFormatterTest extends TestCase
 
         $this->assertNull($parsed['minutes']);
         $this->assertSame('予定は 5:00 のように入力してください。', $parsed['error']);
+    }
+
+    public function test_clock_value_uses_hour_and_minute(): void
+    {
+        $value = (new TimeFormatter)->clockValue(CarbonImmutable::parse('2026-12-20 09:15:00'));
+
+        $this->assertSame('09:15', $value);
+    }
+
+    public function test_clock_text_can_be_placed_on_the_work_date(): void
+    {
+        $at = (new TimeFormatter)->at(CarbonImmutable::parse('2026-12-20'), '09:15', false);
+
+        $this->assertSame('2026-12-20 09:15:00', $at?->format('Y-m-d H:i:s'));
+    }
+
+    public function test_clock_text_can_be_placed_on_the_next_day(): void
+    {
+        $at = (new TimeFormatter)->at(CarbonImmutable::parse('2026-12-20'), '00:45', true);
+
+        $this->assertSame('2026-12-21 00:45:00', $at?->format('Y-m-d H:i:s'));
+    }
+
+    public function test_invalid_clock_text_is_rejected(): void
+    {
+        $at = (new TimeFormatter)->at(CarbonImmutable::parse('2026-12-20'), '9時15分', false);
+
+        $this->assertNull($at);
     }
 }

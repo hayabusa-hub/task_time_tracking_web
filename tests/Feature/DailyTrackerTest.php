@@ -93,4 +93,127 @@ class DailyTrackerTest extends TestCase
             ->assertSee('使用中項目')
             ->assertDontSee('未使用項目');
     }
+
+    public function test_gap_between_intervals_is_shown_as_unfilled(): void
+    {
+        $this->travelTo('2026-12-20 12:00:00');
+        $task = Task::factory()->create(['name' => '設計']);
+        TimeEntry::factory()->for($task)->create([
+            'work_date' => '2026-12-20',
+            'started_at' => '2026-12-20 09:00:00',
+            'ended_at' => '2026-12-20 10:00:00',
+            'project_id' => $task->project_id,
+        ]);
+        TimeEntry::factory()->for($task)->create([
+            'work_date' => '2026-12-20',
+            'started_at' => '2026-12-20 10:30:00',
+            'ended_at' => '2026-12-20 11:00:00',
+            'project_id' => $task->project_id,
+        ]);
+
+        Livewire::test(DailyTracker::class)
+            ->assertSee('未記入')
+            ->assertSee('0:30');
+    }
+
+    public function test_interval_can_be_added_from_the_daily_page(): void
+    {
+        $this->travelTo('2026-12-20 12:00:00');
+        $project = Project::factory()->create(['name' => '案件A']);
+        $task = Task::factory()->for($project)->create(['name' => '実装']);
+
+        Livewire::test(DailyTracker::class)
+            ->call('openAddPanel')
+            ->set('startTime', '09:00')
+            ->set('endTime', '10:00')
+            ->set('contentKind', 'task')
+            ->set('editProjectId', $project->id)
+            ->set('editTaskId', $task->id)
+            ->call('saveInterval')
+            ->assertSee('案件Aの実装')
+            ->assertSee('09:00')
+            ->assertSee('10:00');
+
+        $this->assertDatabaseHas('time_entries', [
+            'task_id' => $task->id,
+            'started_at' => '2026-12-20 09:00:00',
+            'ended_at' => '2026-12-20 10:00:00',
+        ]);
+    }
+
+    public function test_overlapping_interval_shows_an_error_on_the_daily_page(): void
+    {
+        $this->travelTo('2026-12-20 12:00:00');
+        $project = Project::factory()->create(['name' => '案件A']);
+        $task = Task::factory()->for($project)->create(['name' => '実装']);
+        TimeEntry::factory()->for($task)->create([
+            'work_date' => '2026-12-20',
+            'started_at' => '2026-12-20 09:00:00',
+            'ended_at' => '2026-12-20 10:00:00',
+            'project_id' => $project->id,
+        ]);
+
+        Livewire::test(DailyTracker::class)
+            ->call('openAddPanel')
+            ->set('startTime', '09:30')
+            ->set('endTime', '10:30')
+            ->set('contentKind', 'task')
+            ->set('editProjectId', $project->id)
+            ->set('editTaskId', $task->id)
+            ->call('saveInterval')
+            ->assertSee('その時刻には、すでに区間があります。');
+
+        $this->assertSame(1, TimeEntry::query()->count());
+    }
+
+    public function test_overnight_interval_is_shown_with_the_next_day_prefix(): void
+    {
+        $this->travelTo('2026-12-21 09:00:00');
+        $task = Task::factory()->create(['name' => '夜間作業']);
+        TimeEntry::factory()->for($task)->create([
+            'work_date' => '2026-12-20',
+            'started_at' => '2026-12-20 23:30:00',
+            'ended_at' => '2026-12-21 00:45:00',
+            'project_id' => $task->project_id,
+        ]);
+
+        Livewire::test(DailyTracker::class)
+            ->call('previousDay')
+            ->assertSee('23:30')
+            ->assertSee('翌 00:45');
+    }
+
+    public function test_gap_can_be_filled_from_the_daily_page(): void
+    {
+        $this->travelTo('2026-12-20 12:00:00');
+        $project = Project::factory()->create(['name' => '案件A']);
+        $task = Task::factory()->for($project)->create(['name' => '実装']);
+        TimeEntry::factory()->for($task)->create([
+            'work_date' => '2026-12-20',
+            'started_at' => '2026-12-20 09:00:00',
+            'ended_at' => '2026-12-20 10:00:00',
+            'project_id' => $project->id,
+        ]);
+        TimeEntry::factory()->for($task)->create([
+            'work_date' => '2026-12-20',
+            'started_at' => '2026-12-20 10:30:00',
+            'ended_at' => '2026-12-20 11:30:00',
+            'project_id' => $project->id,
+        ]);
+
+        Livewire::test(DailyTracker::class)
+            ->call('openGapEditor', '2026-12-20 10:00:00', '2026-12-20 10:30:00')
+            ->set('contentKind', 'task')
+            ->set('editProjectId', $project->id)
+            ->set('editTaskId', $task->id)
+            ->call('saveInterval')
+            ->assertSee('10:00')
+            ->assertSee('10:30');
+
+        $this->assertDatabaseHas('time_entries', [
+            'task_id' => $task->id,
+            'started_at' => '2026-12-20 10:00:00',
+            'ended_at' => '2026-12-20 10:30:00',
+        ]);
+    }
 }

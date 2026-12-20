@@ -2,6 +2,7 @@
 
 namespace App\Tracking;
 
+use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 
 class TimeFormatter
@@ -45,5 +46,27 @@ class TimeFormatter
     public function date(CarbonInterface $date): string
     {
         return $date->format('Y/m/d');
+    }
+
+    public function clockValue(CarbonInterface $at): string
+    {
+        return $at->format('H:i');
+    }
+
+    public function at(CarbonInterface $workDate, string $clock, bool $nextDay): ?CarbonImmutable
+    {
+        $clock = trim($clock);
+
+        if (preg_match('/^([01]\d|2[0-3]):([0-5]\d)(?::[0-5]\d)?$/', $clock, $matches) !== 1) {
+            return null;
+        }
+
+        $date = CarbonImmutable::parse($workDate)->startOfDay();
+
+        if ($nextDay) {
+            $date = $date->addDay();
+        }
+
+        return $date->setTime((int) $matches[1], (int) $matches[2]);
     }
 }

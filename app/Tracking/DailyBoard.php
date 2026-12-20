@@ -22,6 +22,7 @@ class DailyBoard
      *     rows: list<array<string, mixed>>,
      *     work_total: string,
      *     break_total: string,
+     *     gap_total: string,
      *     project_times: list<array{id: string, name: string, actual: string}>,
      *     actual_work_total: string,
      *     is_running: bool,
@@ -46,11 +47,32 @@ class DailyBoard
         $rows = [];
         $workMinutes = 0;
         $breakMinutes = 0;
+        $gapMinutes = 0;
         $projectMinutes = [];
+        $previousEnd = null;
 
         foreach ($entries as $entry) {
             $length = $this->calculator->lengthMinutes($entry, $now);
-            $end = $this->calculator->effectiveEnd($entry, $now);
+            $startedAt = CarbonImmutable::parse($entry->started_at);
+
+            if ($previousEnd !== null && $previousEnd->lt($startedAt)) {
+                $gapLength = (int) $previousEnd->diffInMinutes($startedAt);
+                $gapMinutes += $gapLength;
+                $rows[] = [
+                    'id' => 'gap-'.$previousEnd->format('YmdHi'),
+                    'start' => $this->calculator->clockText($previousEnd, $entry->work_date),
+                    'end' => $this->calculator->clockText($startedAt, $entry->work_date),
+                    'content' => '未記入',
+                    'duration' => $this->formatter->duration($gapLength),
+                    'memo' => '',
+                    'is_break' => false,
+                    'is_open' => false,
+                    'is_gap' => true,
+                    'gap_start' => $previousEnd->toDateTimeString(),
+                    'gap_end' => $startedAt->toDateTimeString(),
+                    'can_edit_start' => false,
+                ];
+            }
 
             $rows[] = [
                 'id' => $entry->id,
@@ -61,7 +83,13 @@ class DailyBoard
                 'memo' => $entry->memo,
                 'is_break' => $entry->is_break,
                 'is_open' => $entry->isOpen(),
+                'is_gap' => false,
+                'gap_start' => '',
+                'gap_end' => '',
+                'can_edit_start' => false,
             ];
+
+            $previousEnd = $entry->ended_at === null ? null : CarbonImmutable::parse($entry->ended_at);
 
             if ($length === null) {
                 continue;
@@ -78,6 +106,13 @@ class DailyBoard
             $projectId = $this->projectIdOf($entry);
             if ($projectId !== null) {
                 $projectMinutes[$projectId] = ($projectMinutes[$projectId] ?? 0) + $length;
+            }
+        }
+
+        foreach ($rows as $index => $row) {
+            if (! $row['is_gap']) {
+                $rows[$index]['can_edit_start'] = true;
+                break;
             }
         }
 
@@ -102,6 +137,7 @@ class DailyBoard
             'rows' => $rows,
             'work_total' => $this->formatter->duration($workMinutes),
             'break_total' => $this->formatter->duration($breakMinutes),
+            'gap_total' => $this->formatter->duration($gapMinutes),
             'project_times' => $projectTimes,
             'actual_work_total' => $this->formatter->duration(array_sum($projectMinutes)),
             'is_running' => $open !== null,
