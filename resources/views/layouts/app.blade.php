@@ -23,8 +23,8 @@
                 </nav>
                 <nav class="flex flex-wrap gap-2 text-sm">
                     <a href="{{ route('projects') }}" class="rounded-md px-3 py-1.5 hover:bg-stone-100">案件管理</a>
-                    <a href="{{ route('tasks') }}" class="rounded-md px-3 py-1.5 hover:bg-stone-100">タスク管理</a>
                     <a href="{{ route('activities') }}" class="rounded-md px-3 py-1.5 hover:bg-stone-100">共通項目</a>
+                    <a href="{{ route('tasks') }}" class="rounded-md px-3 py-1.5 hover:bg-stone-100">タスク管理</a>
                 </nav>
             </div>
         </header>

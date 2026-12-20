@@ -25,6 +25,7 @@ class DailyTrackerTest extends TestCase
             ->assertSee('実績入力')
             ->assertSee('月次')
             ->assertSee('案件管理')
+            ->assertSeeInOrder(['案件管理', '共通項目', 'タスク管理'])
             ->assertDontSee('>実績</a>', false)
             ->assertSee('2026/12/20 (日)')
             ->assertSee('この日の区間はありません。')
