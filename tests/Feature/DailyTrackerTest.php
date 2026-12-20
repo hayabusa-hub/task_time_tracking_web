@@ -22,6 +22,10 @@ class DailyTrackerTest extends TestCase
 
         $this->get('/')
             ->assertOk()
+            ->assertSee('実績入力')
+            ->assertSee('月次')
+            ->assertSee('案件管理')
+            ->assertDontSee('>実績</a>', false)
             ->assertSee('2026/12/20 (日)')
             ->assertSee('この日の区間はありません。')
             ->assertSee('この日の案件別の実績はありません。');
