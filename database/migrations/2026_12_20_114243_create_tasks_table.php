@@ -9,8 +9,8 @@ return new class extends Migration
     public function up(): void
     {
         Schema::create('tasks', function (Blueprint $table) {
-            $table->uuid('id')->primary();
-            $table->foreignUuid('project_id')->constrained()->restrictOnDelete();
+            $table->id();
+            $table->foreignId('project_id')->constrained()->restrictOnDelete();
             $table->string('name');
             $table->unsignedInteger('planned_minutes')->nullable();
             $table->unsignedInteger('display_order');

@@ -25,7 +25,7 @@ class WorkTotals
         return $minutes > self::STANDARD_DAY_MINUTES ? $minutes - self::STANDARD_DAY_MINUTES : 0;
     }
 
-    public function projectIdOf(TimeEntry $entry): ?string
+    public function projectIdOf(TimeEntry $entry): ?int
     {
         if ($entry->is_break) {
             return null;

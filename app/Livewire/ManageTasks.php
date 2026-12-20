@@ -207,7 +207,7 @@ class ManageTasks extends Component
         return view('livewire.manage-tasks', [
             'projects' => $projects,
             'choiceProjects' => $projects
-                ->filter(fn (Project $project): bool => ! $project->unused || in_array($project->id, $keepProjectIds, true))
+                ->filter(fn (Project $project): bool => ! $project->unused || in_array((string) $project->id, $keepProjectIds, true))
                 ->values(),
             'tasks' => $tasks,
             'summaries' => $this->totals->taskSummaries($tasks),

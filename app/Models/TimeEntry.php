@@ -3,7 +3,6 @@
 namespace App\Models;
 
 use Database\Factories\TimeEntryFactory;
-use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -11,7 +10,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class TimeEntry extends Model
 {
     /** @use HasFactory<TimeEntryFactory> */
-    use HasFactory, HasUuids;
+    use HasFactory;
 
     /**
      * @var list<string>

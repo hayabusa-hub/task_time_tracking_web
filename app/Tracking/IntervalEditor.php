@@ -414,12 +414,12 @@ class IntervalEditor
         CarbonImmutable $workDate,
         CarbonImmutable $startedAt,
         CarbonImmutable $endedAt,
-        ?string $ignoreId = null,
+        int|string|null $ignoreId = null,
     ): bool {
         $now = $this->clock->nowMinute();
 
         foreach ($this->dayEntries($workDate) as $entry) {
-            if ($ignoreId !== null && $entry->id === $ignoreId) {
+            if ($ignoreId !== null && (string) $entry->id === (string) $ignoreId) {
                 continue;
             }
 
@@ -460,14 +460,14 @@ class IntervalEditor
             ->first(fn (TimeEntry $entry): bool => CarbonImmutable::parse($entry->started_at)->equalTo($startedAt));
     }
 
-    private function hasSameDaySuccessor(TimeEntry $entry, CarbonImmutable $startTime, ?string $ignoreId): bool
+    private function hasSameDaySuccessor(TimeEntry $entry, CarbonImmutable $startTime, int|string|null $ignoreId): bool
     {
         $workDate = $entry->work_date->toDateString();
 
         return $this->dayEntries(CarbonImmutable::parse($entry->work_date)->startOfDay())
             ->contains(function (TimeEntry $other) use ($entry, $startTime, $ignoreId, $workDate): bool {
                 return $other->id !== $entry->id
-                    && $other->id !== $ignoreId
+                    && (string) $other->id !== (string) $ignoreId
                     && CarbonImmutable::parse($other->started_at)->toDateString() === $workDate
                     && CarbonImmutable::parse($other->started_at)->gte($startTime);
             });

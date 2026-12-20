@@ -10,7 +10,7 @@ return new class extends Migration
     {
         Schema::create('project_rounds', function (Blueprint $table) {
             $table->date('work_date');
-            $table->foreignUuid('project_id')->constrained()->cascadeOnDelete();
+            $table->foreignId('project_id')->constrained()->cascadeOnDelete();
             $table->unsignedInteger('rounded_minutes');
             $table->primary(['work_date', 'project_id']);
         });

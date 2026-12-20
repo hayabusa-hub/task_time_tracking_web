@@ -80,8 +80,8 @@
                             wire:click="$set('selectedTaskId', '{{ $task->id }}')"
                             @class([
                                 'block w-full px-3 py-2 text-left text-sm',
-                                'bg-sky-100' => $selectedTaskId === $task->id,
-                                'hover:bg-stone-50' => $selectedTaskId !== $task->id,
+                                'bg-sky-100' => (string) $selectedTaskId === (string) $task->id,
+                                'hover:bg-stone-50' => (string) $selectedTaskId !== (string) $task->id,
                             ])
                         >
                             {{ $task->name }}

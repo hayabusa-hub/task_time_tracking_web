@@ -188,7 +188,7 @@ class MasterCatalog
     private function move(Collection $ordered, callable $isVisible, string $id, int $direction): void
     {
         $visible = $ordered->filter($isVisible)->values();
-        $index = $visible->search(fn (Model $item): bool => $item->getKey() === $id);
+        $index = $visible->search(fn (Model $item): bool => (string) $item->getKey() === (string) $id);
 
         if ($index === false) {
             return;
@@ -201,8 +201,8 @@ class MasterCatalog
         }
 
         $neighborId = $visible[$target]->getKey();
-        $currentIndex = $ordered->search(fn (Model $item): bool => $item->getKey() === $id);
-        $neighborIndex = $ordered->search(fn (Model $item): bool => $item->getKey() === $neighborId);
+        $currentIndex = $ordered->search(fn (Model $item): bool => (string) $item->getKey() === (string) $id);
+        $neighborIndex = $ordered->search(fn (Model $item): bool => (string) $item->getKey() === (string) $neighborId);
 
         if ($currentIndex === false || $neighborIndex === false) {
             return;

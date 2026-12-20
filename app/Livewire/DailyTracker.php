@@ -584,14 +584,15 @@ class DailyTracker extends Component
         $ids = [];
 
         foreach ($board['project_times'] as $row) {
-            $ids[] = $row['id'];
-            if (! array_key_exists($row['id'], $this->roundTexts)) {
-                $this->roundTexts[$row['id']] = $row['rounded'];
+            $id = (string) $row['id'];
+            $ids[] = $id;
+            if (! array_key_exists($id, $this->roundTexts)) {
+                $this->roundTexts[$id] = $row['rounded'];
             }
         }
 
         foreach (array_keys($this->roundTexts) as $id) {
-            if (! in_array($id, $ids, true)) {
+            if (! in_array((string) $id, $ids, true)) {
                 unset($this->roundTexts[$id]);
             }
         }

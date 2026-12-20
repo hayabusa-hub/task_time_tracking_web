@@ -9,14 +9,14 @@ return new class extends Migration
     public function up(): void
     {
         Schema::create('time_entries', function (Blueprint $table) {
-            $table->uuid('id')->primary();
+            $table->id();
             $table->date('work_date');
             $table->dateTime('started_at');
             $table->dateTime('ended_at')->nullable();
             $table->boolean('is_break')->default(false);
-            $table->foreignUuid('task_id')->nullable()->constrained()->restrictOnDelete();
-            $table->foreignUuid('project_id')->nullable()->constrained()->restrictOnDelete();
-            $table->foreignUuid('activity_id')->nullable()->constrained()->restrictOnDelete();
+            $table->foreignId('task_id')->nullable()->constrained()->restrictOnDelete();
+            $table->foreignId('project_id')->nullable()->constrained()->restrictOnDelete();
+            $table->foreignId('activity_id')->nullable()->constrained()->restrictOnDelete();
             $table->string('activity_name')->default('');
             $table->string('memo')->default('');
             $table->timestamps();
