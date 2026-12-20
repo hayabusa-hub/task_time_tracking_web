@@ -9,9 +9,11 @@ use App\Models\Task;
 use App\Models\TimeEntry;
 use App\Tracking\DailyBoard;
 use App\Tracking\IntervalEditor;
+use App\Tracking\ProjectRoundBook;
 use App\Tracking\TimeFormatter;
 use App\Tracking\WorkClock;
 use App\Tracking\WorkDayService;
+use App\Tracking\WorkTotals;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
 use Livewire\Attributes\Computed;
@@ -71,6 +73,17 @@ class DailyTracker extends Component
 
     public string $intervalError = '';
 
+    /**
+     * @var array<string, string>
+     */
+    public array $roundTexts = [];
+
+    public string $roundDate = '';
+
+    public string $roundError = '';
+
+    public string $detailEntryId = '';
+
     private DailyBoard $dailyBoard;
 
     private WorkDayService $workDay;
@@ -79,16 +92,24 @@ class DailyTracker extends Component
 
     private TimeFormatter $formatter;
 
+    private ProjectRoundBook $rounds;
+
+    private WorkTotals $totals;
+
     public function boot(
         DailyBoard $dailyBoard,
         WorkDayService $workDay,
         IntervalEditor $intervalEditor,
         TimeFormatter $formatter,
+        ProjectRoundBook $rounds,
+        WorkTotals $totals,
     ): void {
         $this->dailyBoard = $dailyBoard;
         $this->workDay = $workDay;
         $this->intervalEditor = $intervalEditor;
         $this->formatter = $formatter;
+        $this->rounds = $rounds;
+        $this->totals = $totals;
     }
 
     public function mount(WorkClock $clock): void
@@ -359,6 +380,34 @@ class DailyTracker extends Component
         unset($this->board);
     }
 
+    public function saveRound(string $projectId): void
+    {
+        $project = Project::query()->find($projectId);
+        $row = collect($this->board['project_times'])->firstWhere('id', $projectId);
+
+        if ($project === null || ! is_array($row)) {
+            return;
+        }
+
+        $error = $this->rounds->save(
+            CarbonImmutable::parse($this->selectedDate)->startOfDay(),
+            $project,
+            $this->roundTexts[$projectId] ?? '',
+            $row['actual_minutes'],
+        );
+        $this->roundError = $error ?? '';
+        unset($this->board);
+
+        if ($error === null) {
+            unset($this->roundTexts[$projectId]);
+        }
+    }
+
+    public function showTaskDetail(string $entryId): void
+    {
+        $this->detailEntryId = $this->detailEntryId === $entryId ? '' : $entryId;
+    }
+
     public function deleteInterval(): void
     {
         if ($this->editingEntryId === '') {
@@ -494,9 +543,58 @@ class DailyTracker extends Component
             ->all();
     }
 
+    /**
+     * @return array<string, mixed>|null
+     */
+    #[Computed]
+    public function taskDetail(): ?array
+    {
+        if ($this->detailEntryId === '') {
+            return null;
+        }
+
+        $entry = TimeEntry::query()->with('task.project')->find($this->detailEntryId);
+
+        if ($entry?->task === null || $entry->is_break || $entry->activity_name !== '') {
+            return null;
+        }
+
+        return $this->totals->taskDetail($entry->task);
+    }
+
     public function render(): View
     {
+        $this->syncRoundTexts($this->board);
+
         return view('livewire.daily-tracker');
+    }
+
+    /**
+     * @param  array<string, mixed>  $board
+     */
+    private function syncRoundTexts(array $board): void
+    {
+        if ($this->roundDate !== $board['date']) {
+            $this->roundDate = $board['date'];
+            $this->roundTexts = [];
+            $this->roundError = '';
+            $this->detailEntryId = '';
+        }
+
+        $ids = [];
+
+        foreach ($board['project_times'] as $row) {
+            $ids[] = $row['id'];
+            if (! array_key_exists($row['id'], $this->roundTexts)) {
+                $this->roundTexts[$row['id']] = $row['rounded'];
+            }
+        }
+
+        foreach (array_keys($this->roundTexts) as $id) {
+            if (! in_array($id, $ids, true)) {
+                unset($this->roundTexts[$id]);
+            }
+        }
     }
 
     private function suggestedProjectId(WorkDayService $workDay): ?string

@@ -7,6 +7,7 @@ use App\Models\Project;
 use App\Models\Task;
 use App\Tracking\MasterCatalog;
 use App\Tracking\TimeFormatter;
+use App\Tracking\WorkTotals;
 use Illuminate\Contracts\View\View;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Layout;
@@ -45,10 +46,13 @@ class ManageTasks extends Component
 
     private TimeFormatter $formatter;
 
-    public function boot(MasterCatalog $catalog, TimeFormatter $formatter): void
+    private WorkTotals $totals;
+
+    public function boot(MasterCatalog $catalog, TimeFormatter $formatter, WorkTotals $totals): void
     {
         $this->catalog = $catalog;
         $this->formatter = $formatter;
+        $this->totals = $totals;
     }
 
     public function mount(): void
@@ -188,6 +192,7 @@ class ManageTasks extends Component
                 ->filter(fn (Project $project): bool => ! $project->unused || in_array($project->id, $keepProjectIds, true))
                 ->values(),
             'tasks' => $tasks,
+            'summaries' => $this->totals->taskSummaries($tasks),
             'statuses' => TaskStatus::cases(),
             'formatter' => $this->formatter,
         ]);

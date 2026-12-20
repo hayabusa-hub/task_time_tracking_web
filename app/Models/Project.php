@@ -42,4 +42,9 @@ class Project extends Model
     {
         return $this->hasMany(TimeEntry::class);
     }
+
+    public function rounds(): HasMany
+    {
+        return $this->hasMany(ProjectRound::class);
+    }
 }

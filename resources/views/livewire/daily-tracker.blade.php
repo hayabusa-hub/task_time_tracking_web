@@ -8,6 +8,7 @@
             <p class="min-w-32 text-center text-lg font-medium">{{ $this->board['date_text'] }}</p>
             <button type="button" wire:click="nextDay" class="rounded-md border border-stone-300 bg-white px-3 py-1.5 text-sm">›</button>
             <button type="button" wire:click="goToday" class="rounded-md border border-stone-300 bg-white px-3 py-1.5 text-sm">今日</button>
+            <a href="{{ route('month') }}" class="rounded-md border border-stone-300 bg-white px-3 py-1.5 text-sm">月次</a>
         </div>
 
         <div @class([
@@ -308,11 +309,16 @@
                             <td class="px-3 py-2 text-right">{{ $row['duration'] }}</td>
                             <td class="px-3 py-2">{{ $row['memo'] }}</td>
                             <td class="px-3 py-2 text-right">
-                                @if ($row['is_gap'])
-                                    <button type="button" wire:click="openGapEditor('{{ $row['gap_start'] }}', '{{ $row['gap_end'] }}')" class="text-sm text-sky-700">編集</button>
-                                @else
-                                    <button type="button" wire:click="openEntryEditor('{{ $row['id'] }}')" class="text-sm text-sky-700">編集</button>
-                                @endif
+                                <div class="flex justify-end gap-3">
+                                    @if ($row['task_id'] !== '')
+                                        <button type="button" wire:click="showTaskDetail('{{ $row['id'] }}')" class="text-sm text-stone-600">詳細</button>
+                                    @endif
+                                    @if ($row['is_gap'])
+                                        <button type="button" wire:click="openGapEditor('{{ $row['gap_start'] }}', '{{ $row['gap_end'] }}')" class="text-sm text-sky-700">編集</button>
+                                    @else
+                                        <button type="button" wire:click="openEntryEditor('{{ $row['id'] }}')" class="text-sm text-sky-700">編集</button>
+                                    @endif
+                                </div>
                             </td>
                         </tr>
                     @empty
@@ -323,6 +329,21 @@
                 </tbody>
             </table>
         </div>
+
+        @if ($this->taskDetail)
+            <div class="rounded-lg border border-stone-200 bg-white p-4">
+                <h2 class="text-lg font-medium">{{ $this->taskDetail['project'] === '' ? $this->taskDetail['name'] : $this->taskDetail['project'].'の'.$this->taskDetail['name'] }}</h2>
+                <dl class="mt-3 grid gap-2 text-sm sm:grid-cols-2">
+                    <div class="flex justify-between gap-3"><dt class="text-stone-500">状態</dt><dd>{{ $this->taskDetail['status'] }}</dd></div>
+                    <div class="flex justify-between gap-3"><dt class="text-stone-500">予定</dt><dd>{{ $this->taskDetail['planned'] }}</dd></div>
+                    <div class="flex justify-between gap-3"><dt class="text-stone-500">累計</dt><dd>{{ $this->taskDetail['total'] }}</dd></div>
+                    <div class="flex justify-between gap-3"><dt class="text-stone-500">今月</dt><dd>{{ $this->taskDetail['month'] }}</dd></div>
+                    <div class="flex justify-between gap-3"><dt class="text-stone-500">残り</dt><dd @class(['text-red-700' => $this->taskDetail['remaining_over']])>{{ $this->taskDetail['remaining'] }}</dd></div>
+                    <div class="flex justify-between gap-3"><dt class="text-stone-500">着手開始日</dt><dd>{{ $this->taskDetail['first_worked'] }}</dd></div>
+                    <div class="flex justify-between gap-3"><dt class="text-stone-500">最終着手日</dt><dd>{{ $this->taskDetail['last_worked'] }}</dd></div>
+                </dl>
+            </div>
+        @endif
     </section>
 
     <aside class="rounded-lg border border-stone-200 bg-white p-4">
@@ -330,21 +351,37 @@
         @if ($this->board['project_times'] === [])
             <p class="mt-4 text-sm text-stone-500">この日の案件別の実績はありません。</p>
         @else
-            <div class="mt-4 grid grid-cols-[minmax(0,1fr)_4.5rem] gap-2 text-sm text-stone-500">
+            <div class="mt-4 grid grid-cols-[minmax(0,1fr)_4.5rem_5.5rem] gap-2 text-sm text-stone-500">
                 <p>案件</p>
                 <p>実績</p>
+                <p>丸め</p>
             </div>
             <div class="mt-2 flex flex-col gap-2">
                 @foreach ($this->board['project_times'] as $projectTime)
-                    <div class="grid grid-cols-[minmax(0,1fr)_4.5rem] gap-2 text-sm" wire:key="{{ $projectTime['id'] }}">
+                    <div class="grid grid-cols-[minmax(0,1fr)_4.5rem_5.5rem] items-center gap-2 text-sm" wire:key="{{ $projectTime['id'] }}">
                         <p>{{ $projectTime['name'] }}</p>
                         <p class="font-medium">{{ $projectTime['actual'] }}</p>
+                        <input
+                            type="text"
+                            wire:model="roundTexts.{{ $projectTime['id'] }}"
+                            wire:blur="saveRound('{{ $projectTime['id'] }}')"
+                            class="w-full rounded-md border border-stone-300 px-2 py-1"
+                        >
                     </div>
                 @endforeach
             </div>
-            <div class="mt-4 grid grid-cols-[minmax(0,1fr)_4.5rem] gap-2 border-t border-stone-100 pt-3 text-sm">
+            @if ($roundError !== '')
+                <p class="mt-3 text-sm text-red-600">{{ $roundError }}</p>
+            @endif
+            <div class="mt-4 grid grid-cols-[minmax(0,1fr)_4.5rem_5.5rem] gap-2 border-t border-stone-100 pt-3 text-sm">
                 <p class="font-medium">稼働</p>
                 <p class="font-medium">{{ $this->board['actual_work_total'] }}</p>
+                <p class="font-medium">{{ $this->board['round_work_total'] }}</p>
+            </div>
+            <div class="mt-2 grid grid-cols-[minmax(0,1fr)_4.5rem_5.5rem] gap-2 text-sm">
+                <p class="font-medium">残業</p>
+                <p class="font-medium">{{ $this->board['actual_overtime'] }}</p>
+                <p class="font-medium">{{ $this->board['round_overtime'] }}</p>
             </div>
         @endif
     </aside>

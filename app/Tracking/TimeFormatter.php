@@ -48,6 +48,31 @@ class TimeFormatter
         return $date->format('Y/m/d');
     }
 
+    public function dateWithWeekday(CarbonInterface $date): string
+    {
+        $weekdays = ['日', '月', '火', '水', '木', '金', '土'];
+
+        return $date->format('Y/m/d').' ('.$weekdays[$date->dayOfWeek].')';
+    }
+
+    /**
+     * @return array{minutes: ?int, error: ?string}
+     */
+    public function parseRound(string $text): array
+    {
+        $text = trim($text);
+
+        if ($text === '') {
+            return ['minutes' => null, 'error' => null];
+        }
+
+        if (! preg_match('/^(\d+):([0-5]\d)$/', $text, $matches)) {
+            return ['minutes' => null, 'error' => '丸めは 5:00 のように入力してください。'];
+        }
+
+        return ['minutes' => ((int) $matches[1] * 60) + (int) $matches[2], 'error' => null];
+    }
+
     public function clockValue(CarbonInterface $at): string
     {
         return $at->format('H:i');

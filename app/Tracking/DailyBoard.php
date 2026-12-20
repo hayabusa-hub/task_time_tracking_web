@@ -2,7 +2,6 @@
 
 namespace App\Tracking;
 
-use App\Models\Project;
 use App\Models\TimeEntry;
 use Carbon\CarbonImmutable;
 
@@ -13,6 +12,7 @@ class DailyBoard
         private IntervalCalculator $calculator,
         private TimeFormatter $formatter,
         private WorkDayService $workDay,
+        private WorkTotals $totals,
     ) {}
 
     /**
@@ -23,8 +23,11 @@ class DailyBoard
      *     work_total: string,
      *     break_total: string,
      *     gap_total: string,
-     *     project_times: list<array{id: string, name: string, actual: string}>,
+     *     project_times: list<array{id: string, name: string, actual: string, rounded: string, actual_minutes: int, rounded_minutes: int}>,
      *     actual_work_total: string,
+     *     round_work_total: string,
+     *     actual_overtime: string,
+     *     round_overtime: string,
      *     is_running: bool,
      *     is_break_running: bool,
      *     running_name: string,
@@ -48,7 +51,6 @@ class DailyBoard
         $workMinutes = 0;
         $breakMinutes = 0;
         $gapMinutes = 0;
-        $projectMinutes = [];
         $previousEnd = null;
 
         foreach ($entries as $entry) {
@@ -71,6 +73,7 @@ class DailyBoard
                     'gap_start' => $previousEnd->toDateTimeString(),
                     'gap_end' => $startedAt->toDateTimeString(),
                     'can_edit_start' => false,
+                    'task_id' => '',
                 ];
             }
 
@@ -87,6 +90,7 @@ class DailyBoard
                 'gap_start' => '',
                 'gap_end' => '',
                 'can_edit_start' => false,
+                'task_id' => $entry->is_break || $entry->activity_name !== '' ? '' : (string) $entry->task_id,
             ];
 
             $previousEnd = $entry->ended_at === null ? null : CarbonImmutable::parse($entry->ended_at);
@@ -102,11 +106,6 @@ class DailyBoard
             }
 
             $workMinutes += $length;
-
-            $projectId = $this->projectIdOf($entry);
-            if ($projectId !== null) {
-                $projectMinutes[$projectId] = ($projectMinutes[$projectId] ?? 0) + $length;
-            }
         }
 
         foreach ($rows as $index => $row) {
@@ -116,17 +115,7 @@ class DailyBoard
             }
         }
 
-        $projects = Project::query()
-            ->orderBy('display_order')
-            ->orderBy('id')
-            ->get()
-            ->filter(fn (Project $project): bool => isset($projectMinutes[$project->id]));
-
-        $projectTimes = $projects->map(fn (Project $project): array => [
-            'id' => $project->id,
-            'name' => $project->name,
-            'actual' => $this->formatter->duration($projectMinutes[$project->id]),
-        ])->values()->all();
+        $dayTotals = $this->totals->forDay($date, $entries);
 
         $open = $this->workDay->openEntry();
         $openWorkDate = $this->workDay->openWorkDate();
@@ -138,8 +127,11 @@ class DailyBoard
             'work_total' => $this->formatter->duration($workMinutes),
             'break_total' => $this->formatter->duration($breakMinutes),
             'gap_total' => $this->formatter->duration($gapMinutes),
-            'project_times' => $projectTimes,
-            'actual_work_total' => $this->formatter->duration(array_sum($projectMinutes)),
+            'project_times' => $dayTotals['projects'],
+            'actual_work_total' => $dayTotals['actual_work_total'],
+            'round_work_total' => $dayTotals['round_work_total'],
+            'actual_overtime' => $dayTotals['actual_overtime'],
+            'round_overtime' => $dayTotals['round_overtime'],
             'is_running' => $open !== null,
             'is_break_running' => $open?->is_break ?? false,
             'running_name' => $open === null ? '' : $this->content($open),
@@ -163,23 +155,6 @@ class DailyBoard
         }
 
         return $entry->task?->fullName() ?? '（不明なタスク）';
-    }
-
-    private function projectIdOf(TimeEntry $entry): ?string
-    {
-        if ($entry->is_break) {
-            return null;
-        }
-
-        if ($entry->project_id !== null && $entry->project !== null) {
-            return $entry->project_id;
-        }
-
-        if ($entry->activity_name !== '') {
-            return null;
-        }
-
-        return $entry->task?->project_id;
     }
 
     private function continuedText(?TimeEntry $open): string

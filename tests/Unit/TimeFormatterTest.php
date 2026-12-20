@@ -67,6 +67,22 @@ class TimeFormatterTest extends TestCase
         $this->assertSame('2026-12-21 00:45:00', $at?->format('Y-m-d H:i:s'));
     }
 
+    public function test_round_text_parses_to_minutes(): void
+    {
+        $parsed = (new TimeFormatter)->parseRound('10:30');
+
+        $this->assertSame(630, $parsed['minutes']);
+        $this->assertNull($parsed['error']);
+    }
+
+    public function test_empty_round_text_clears_the_value(): void
+    {
+        $parsed = (new TimeFormatter)->parseRound('  ');
+
+        $this->assertNull($parsed['minutes']);
+        $this->assertNull($parsed['error']);
+    }
+
     public function test_invalid_clock_text_is_rejected(): void
     {
         $at = (new TimeFormatter)->at(CarbonImmutable::parse('2026-12-20'), '9時15分', false);

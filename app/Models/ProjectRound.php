@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -34,5 +35,16 @@ class ProjectRound extends Model
     public function project(): BelongsTo
     {
         return $this->belongsTo(Project::class);
+    }
+
+    /**
+     * @param  Builder<ProjectRound>  $query
+     * @return Builder<ProjectRound>
+     */
+    protected function setKeysForSaveQuery($query)
+    {
+        return $query
+            ->where('work_date', $this->getOriginal('work_date') ?? $this->work_date)
+            ->where('project_id', $this->getOriginal('project_id') ?? $this->project_id);
     }
 }

@@ -95,13 +95,19 @@
         </label>
     </div>
 
-    <div class="overflow-hidden rounded-lg border border-stone-200 bg-white">
+    <p class="text-sm text-stone-500">累計と今月は、記録した作業時間です。計測中の分も含まれます。着手開始日と最終着手日は、そのタスクの区間がある業務日です。</p>
+
+    <div class="overflow-x-auto rounded-lg border border-stone-200 bg-white">
         <table class="w-full text-left text-sm">
             <thead class="bg-stone-50 text-stone-500">
                 <tr>
                     <th class="px-3 py-2 font-normal">タスク</th>
                     <th class="px-3 py-2 font-normal">案件</th>
                     <th class="px-3 py-2 font-normal">予定</th>
+                    <th class="px-3 py-2 font-normal">累計</th>
+                    <th class="px-3 py-2 font-normal">今月</th>
+                    <th class="px-3 py-2 font-normal">着手開始日</th>
+                    <th class="px-3 py-2 font-normal">最終着手日</th>
                     <th class="px-3 py-2 font-normal">状態</th>
                     <th class="px-3 py-2 font-normal"></th>
                 </tr>
@@ -112,9 +118,14 @@
                         <td class="px-3 py-2">{{ $task->name }}</td>
                         <td class="px-3 py-2">{{ $task->project?->name }}</td>
                         <td class="px-3 py-2">{{ $task->planned_minutes === null ? '未設定' : $formatter->duration($task->planned_minutes) }}</td>
+                        <td class="px-3 py-2">{{ $summaries[$task->id]['total'] }}</td>
+                        <td class="px-3 py-2">{{ $summaries[$task->id]['month'] }}</td>
+                        <td class="px-3 py-2">{{ $summaries[$task->id]['first_worked'] }}</td>
+                        <td class="px-3 py-2">{{ $summaries[$task->id]['last_worked'] }}</td>
                         <td class="px-3 py-2">{{ $task->status->value }}</td>
                         <td class="px-3 py-2">
                             <div class="flex flex-wrap justify-end gap-2">
+                                <a href="{{ route('tasks.history', $task) }}" class="text-sm text-sky-700">実績</a>
                                 <button type="button" wire:click="moveUp('{{ $task->id }}')" class="text-sm text-stone-600">上へ</button>
                                 <button type="button" wire:click="moveDown('{{ $task->id }}')" class="text-sm text-stone-600">下へ</button>
                                 <button type="button" wire:click="startEdit('{{ $task->id }}')" class="text-sm text-sky-700">編集</button>
@@ -131,7 +142,7 @@
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="5" class="px-3 py-8 text-center text-stone-500">タスクはまだありません。</td>
+                        <td colspan="9" class="px-3 py-8 text-center text-stone-500">タスクはまだありません。</td>
                     </tr>
                 @endforelse
             </tbody>
