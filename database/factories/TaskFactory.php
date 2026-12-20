@@ -32,4 +32,11 @@ class TaskFactory extends Factory
             'status' => TaskStatus::NotStarted,
         ]);
     }
+
+    public function completed(): static
+    {
+        return $this->state(fn (array $attributes): array => [
+            'status' => TaskStatus::Completed,
+        ]);
+    }
 }

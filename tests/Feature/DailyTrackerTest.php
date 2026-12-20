@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Livewire\DailyTracker;
+use App\Models\Activity;
 use App\Models\Project;
 use App\Models\Task;
 use App\Models\TimeEntry;
@@ -74,5 +75,22 @@ class DailyTrackerTest extends TestCase
             ->assertSee('計測中の区間はありません');
 
         $this->assertSame(0, TimeEntry::query()->whereNull('ended_at')->count());
+    }
+
+    public function test_unused_projects_and_activities_are_omitted_from_start_choices(): void
+    {
+        $this->travelTo('2026-12-20 09:00:00');
+        $project = Project::factory()->create(['name' => '使用中案件']);
+        Project::factory()->unused()->create(['name' => '未使用案件']);
+        Activity::factory()->create(['name' => '使用中項目']);
+        Activity::factory()->unused()->create(['name' => '未使用項目']);
+
+        Livewire::test(DailyTracker::class)
+            ->call('openStartPanel')
+            ->set('selectedProjectId', $project->id)
+            ->assertSee('使用中案件')
+            ->assertDontSee('未使用案件')
+            ->assertSee('使用中項目')
+            ->assertDontSee('未使用項目');
     }
 }

@@ -21,6 +21,27 @@ class TimeFormatter
         return sprintf('%s%d:%02d', $sign, intdiv($minutes, 60), $minutes % 60);
     }
 
+    /**
+     * @return array{minutes: ?int, error: ?string}
+     */
+    public function parsePlanned(string $text): array
+    {
+        $text = trim($text);
+
+        if ($text === '') {
+            return ['minutes' => null, 'error' => null];
+        }
+
+        if (! preg_match('/^(\d{1,3}):([0-5]\d)$/', $text, $matches)) {
+            return ['minutes' => null, 'error' => '予定は 5:00 のように入力してください。'];
+        }
+
+        $hours = (int) $matches[1];
+        $minutes = (int) $matches[2];
+
+        return ['minutes' => ($hours * 60) + $minutes, 'error' => null];
+    }
+
     public function date(CarbonInterface $date): string
     {
         return $date->format('Y/m/d');
