@@ -1,5 +1,8 @@
 FROM php:8.5-fpm
 
+ARG user_id=1000
+ARG group_id=1000
+
 RUN apt-get update && apt-get install -y --no-install-recommends \
         git \
         curl \
@@ -22,11 +25,18 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         zip \
         intl \
     && apt-get clean \
-    && rm -rf /var/lib/apt/lists/*
+    && rm -rf /var/lib/apt/lists/* \
+    && groupmod -o -g "${group_id}" www-data \
+    && usermod -o -u "${user_id}" www-data
 
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 COPY docker/php/php.ini /usr/local/etc/php/conf.d/laravel.ini
+COPY docker/php/entrypoint.sh /usr/local/bin/laravel-entrypoint
+
+RUN sed -i 's/\r$//' /usr/local/bin/laravel-entrypoint \
+    && chmod +x /usr/local/bin/laravel-entrypoint
 
 WORKDIR /var/www
 
+ENTRYPOINT ["laravel-entrypoint"]
 CMD ["php-fpm"]
