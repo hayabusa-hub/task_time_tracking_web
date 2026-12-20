@@ -122,7 +122,7 @@ class DailyBoard
 
         return [
             'date' => $date->toDateString(),
-            'date_text' => $this->formatter->date($date),
+            'date_text' => $this->formatter->dateWithWeekday($date),
             'rows' => $rows,
             'work_total' => $this->formatter->duration($workMinutes),
             'break_total' => $this->formatter->duration($breakMinutes),

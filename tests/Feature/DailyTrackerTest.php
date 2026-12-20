@@ -22,7 +22,7 @@ class DailyTrackerTest extends TestCase
 
         $this->get('/')
             ->assertOk()
-            ->assertSee('2026/12/20')
+            ->assertSee('2026/12/20 (日)')
             ->assertSee('この日の区間はありません。')
             ->assertSee('この日の案件別の実績はありません。');
     }
@@ -33,9 +33,9 @@ class DailyTrackerTest extends TestCase
 
         Livewire::test(DailyTracker::class)
             ->call('previousDay')
-            ->assertSee('2026/12/19')
+            ->assertSee('2026/12/19 (土)')
             ->call('goToday')
-            ->assertSee('2026/12/20');
+            ->assertSee('2026/12/20 (日)');
     }
 
     public function test_starting_a_task_shows_the_running_entry_and_project_actual(): void

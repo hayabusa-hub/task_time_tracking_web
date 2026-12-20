@@ -5,7 +5,7 @@
     <section class="flex flex-col gap-4">
         <div class="flex flex-wrap items-center gap-2">
             <button type="button" wire:click="previousDay" class="rounded-md border border-stone-300 bg-white px-3 py-1.5 text-sm">‹</button>
-            <p class="min-w-32 text-center text-lg font-medium">{{ $this->board['date_text'] }}</p>
+            <p class="min-w-40 text-center text-lg font-medium">{{ $this->board['date_text'] }}</p>
             <button type="button" wire:click="nextDay" class="rounded-md border border-stone-300 bg-white px-3 py-1.5 text-sm">›</button>
             <button type="button" wire:click="goToday" class="rounded-md border border-stone-300 bg-white px-3 py-1.5 text-sm">今日</button>
             <a href="{{ route('month') }}" class="rounded-md border border-stone-300 bg-white px-3 py-1.5 text-sm">月次</a>
