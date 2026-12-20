@@ -213,7 +213,7 @@ class DailyTracker extends Component
             'name' => trim($this->newTaskName),
             'planned_minutes' => null,
             'display_order' => $nextOrder,
-            'status' => TaskStatus::InProgress,
+            'status' => TaskStatus::NotStarted,
         ]);
 
         $this->selectedTaskId = $task->id;

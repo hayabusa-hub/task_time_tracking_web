@@ -30,7 +30,7 @@ class Task extends Model
      * @var array<string, mixed>
      */
     protected $attributes = [
-        'status' => '進行中',
+        'status' => '未着手',
     ];
 
     /**

@@ -22,13 +22,15 @@ class ManageTasks extends Component
 
     public bool $showCompleted = false;
 
+    public bool $showCreateForm = false;
+
     public string $projectId = '';
 
     public string $name = '';
 
     public string $planned = '';
 
-    public string $status = '進行中';
+    public string $status = '未着手';
 
     public string $editingId = '';
 
@@ -67,6 +69,21 @@ class ManageTasks extends Component
         }
     }
 
+    public function openCreateForm(): void
+    {
+        $this->showCreateForm = true;
+        $this->cancelEdit();
+        $this->actionError = '';
+    }
+
+    public function closeCreateForm(): void
+    {
+        $this->showCreateForm = false;
+        $this->reset('name', 'planned');
+        $this->status = TaskStatus::NotStarted->value;
+        $this->resetValidation();
+    }
+
     public function save(): void
     {
         $this->name = trim($this->name);
@@ -91,13 +108,14 @@ class ManageTasks extends Component
         $project = Project::query()->findOrFail($this->projectId);
         $this->catalog->createTask($project, $this->name, $plannedMinutes, TaskStatus::from($this->status));
 
-        $this->reset('name', 'planned');
-        $this->status = TaskStatus::InProgress->value;
+        $this->closeCreateForm();
     }
 
     public function startEdit(string $taskId): void
     {
         $task = Task::query()->findOrFail($taskId);
+
+        $this->closeCreateForm();
 
         $this->editingId = $task->id;
         $this->editProjectId = $task->project_id;

@@ -79,23 +79,54 @@ class ManageMastersTest extends TestCase
         $this->assertModelExists($project);
     }
 
+    public function test_create_form_is_hidden_until_new_task_is_opened(): void
+    {
+        Livewire::test(ManageTasks::class)
+            ->assertSee('新しいタスク')
+            ->assertDontSee('追加')
+            ->call('openCreateForm')
+            ->assertSee('追加')
+            ->assertSet('status', '未着手')
+            ->assertSeeHtmlInOrder([
+                '<option value="未着手">未着手</option>',
+                '<option value="進行中">進行中</option>',
+                '<option value="完了">完了</option>',
+                '<option value="保留">保留</option>',
+            ]);
+    }
+
+    public function test_task_created_without_a_status_is_not_started(): void
+    {
+        $project = Project::factory()->create();
+
+        $task = Task::query()->create([
+            'project_id' => $project->id,
+            'name' => '調査',
+            'display_order' => 1,
+        ]);
+
+        $this->assertSame('未着手', $task->fresh()->status->value);
+    }
+
     public function test_task_can_be_created_for_a_project(): void
     {
         $project = Project::factory()->create(['name' => '案件A']);
 
         Livewire::test(ManageTasks::class)
+            ->call('openCreateForm')
             ->set('projectId', $project->id)
             ->set('name', '実装')
             ->set('planned', '5:00')
             ->call('save')
             ->assertSee('実装')
-            ->assertSee('5:00');
+            ->assertSee('5:00')
+            ->assertDontSee('追加');
 
         $this->assertDatabaseHas('tasks', [
             'project_id' => $project->id,
             'name' => '実装',
             'planned_minutes' => 300,
-            'status' => '進行中',
+            'status' => '未着手',
         ]);
     }
 
@@ -104,12 +135,14 @@ class ManageMastersTest extends TestCase
         $project = Project::factory()->create();
 
         Livewire::test(ManageTasks::class)
+            ->call('openCreateForm')
             ->set('projectId', $project->id)
             ->set('name', '実装')
             ->set('planned', '5時間')
             ->call('save')
             ->assertHasErrors(['planned'])
-            ->assertSee('予定は 5:00 のように入力してください。');
+            ->assertSee('予定は 5:00 のように入力してください。')
+            ->assertSee('追加');
 
         $this->assertDatabaseMissing('tasks', ['name' => '実装']);
     }

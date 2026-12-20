@@ -93,6 +93,26 @@ class DailyTrackerTest extends TestCase
         $this->assertSame(0, TimeEntry::query()->whereNull('ended_at')->count());
     }
 
+    public function test_added_task_starts_as_not_started_and_can_be_selected(): void
+    {
+        $this->travelTo('2026-12-20 09:00:00');
+        $project = Project::factory()->create(['name' => '案件A']);
+
+        Livewire::test(DailyTracker::class)
+            ->call('openStartPanel')
+            ->set('selectedProjectId', $project->id)
+            ->set('newTaskName', '調査')
+            ->call('addTaskAndSelect')
+            ->assertSee('調査')
+            ->assertSet('selectedTaskId', Task::query()->where('name', '調査')->value('id'));
+
+        $this->assertDatabaseHas('tasks', [
+            'project_id' => $project->id,
+            'name' => '調査',
+            'status' => '未着手',
+        ]);
+    }
+
     public function test_unused_projects_and_activities_are_omitted_from_start_choices(): void
     {
         $this->travelTo('2026-12-20 09:00:00');
