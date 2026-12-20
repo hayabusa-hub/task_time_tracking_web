@@ -19,6 +19,7 @@ class DailyBoard
      * @return array{
      *     date: string,
      *     date_text: string,
+     *     is_today: bool,
      *     rows: list<array<string, mixed>>,
      *     work_total: string,
      *     break_total: string,
@@ -123,6 +124,7 @@ class DailyBoard
         return [
             'date' => $date->toDateString(),
             'date_text' => $this->formatter->dateWithWeekday($date),
+            'is_today' => $date->equalTo($this->clock->today()),
             'rows' => $rows,
             'work_total' => $this->formatter->duration($workMinutes),
             'break_total' => $this->formatter->duration($breakMinutes),

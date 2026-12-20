@@ -54,6 +54,12 @@ class MonthOverview extends Component
         unset($this->report);
     }
 
+    #[Computed]
+    public function isThisMonth(): bool
+    {
+        return $this->month === $this->clock->today()->format('Y-m');
+    }
+
     /**
      * @return array<string, mixed>
      */

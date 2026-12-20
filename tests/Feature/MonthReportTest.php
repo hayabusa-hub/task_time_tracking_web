@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Livewire\DailyTracker;
 use App\Livewire\MonthDays;
+use App\Livewire\MonthOverview;
 use App\Livewire\MonthProject;
 use App\Models\Project;
 use App\Models\ProjectRound;
@@ -114,5 +115,16 @@ class MonthReportTest extends TestCase
             ->assertSee('累計')
             ->assertSee('2:00')
             ->assertSee('-1:00');
+    }
+
+    public function test_this_month_button_is_disabled_on_the_current_month(): void
+    {
+        $this->travelTo('2026-12-20 09:00:00');
+
+        $thisMonth = Livewire::test(MonthOverview::class);
+        $previousMonth = Livewire::test(MonthOverview::class)->call('previousMonth');
+
+        $this->assertMatchesRegularExpression('/wire:click="thisMonth"\s+disabled[\s>]/', $thisMonth->html());
+        $this->assertDoesNotMatchRegularExpression('/wire:click="thisMonth"\s+disabled[\s>]/', $previousMonth->html());
     }
 }

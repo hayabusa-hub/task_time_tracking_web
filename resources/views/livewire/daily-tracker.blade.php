@@ -7,7 +7,12 @@
             <button type="button" wire:click="previousDay" class="rounded-md border border-stone-300 bg-white px-3 py-1.5 text-sm">‹</button>
             <p class="min-w-40 text-center text-lg font-medium">{{ $this->board['date_text'] }}</p>
             <button type="button" wire:click="nextDay" class="rounded-md border border-stone-300 bg-white px-3 py-1.5 text-sm">›</button>
-            <button type="button" wire:click="goToday" class="rounded-md border border-stone-300 bg-white px-3 py-1.5 text-sm">今日</button>
+            <button
+                type="button"
+                wire:click="goToday"
+                @disabled($this->board['is_today'])
+                class="rounded-md border border-stone-300 bg-white px-3 py-1.5 text-sm disabled:border-stone-200 disabled:bg-stone-50 disabled:text-stone-400"
+            >今日</button>
             <a href="{{ route('month') }}" class="rounded-md border border-stone-300 bg-white px-3 py-1.5 text-sm">月次</a>
         </div>
 

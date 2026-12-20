@@ -42,6 +42,17 @@ class DailyTrackerTest extends TestCase
             ->assertSee('2026/12/20 (日)');
     }
 
+    public function test_today_button_is_disabled_on_the_current_day(): void
+    {
+        $this->travelTo('2026-12-20 09:00:00');
+
+        $todayPage = Livewire::test(DailyTracker::class);
+        $previousDay = Livewire::test(DailyTracker::class)->call('previousDay');
+
+        $this->assertMatchesRegularExpression('/wire:click="goToday"\s+disabled[\s>]/', $todayPage->html());
+        $this->assertDoesNotMatchRegularExpression('/wire:click="goToday"\s+disabled[\s>]/', $previousDay->html());
+    }
+
     public function test_starting_a_task_shows_the_running_entry_and_project_actual(): void
     {
         $this->travelTo('2026-12-20 09:15:00');

@@ -3,7 +3,12 @@
         <button type="button" wire:click="previousMonth" class="rounded-md border border-stone-300 bg-white px-3 py-1.5 text-sm">‹</button>
         <p class="min-w-32 text-center text-lg font-medium">{{ $this->report['month_text'] }}</p>
         <button type="button" wire:click="nextMonth" class="rounded-md border border-stone-300 bg-white px-3 py-1.5 text-sm">›</button>
-        <button type="button" wire:click="thisMonth" class="rounded-md border border-stone-300 bg-white px-3 py-1.5 text-sm">今月</button>
+        <button
+            type="button"
+            wire:click="thisMonth"
+            @disabled($this->isThisMonth)
+            class="rounded-md border border-stone-300 bg-white px-3 py-1.5 text-sm disabled:border-stone-200 disabled:bg-stone-50 disabled:text-stone-400"
+        >今月</button>
         <a href="{{ route('month.days', ['month' => $this->report['month']]) }}" class="rounded-md border border-stone-300 bg-white px-3 py-1.5 text-sm">日別</a>
     </div>
 
