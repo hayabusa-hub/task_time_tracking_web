@@ -59,7 +59,7 @@ services:
   node:
     image: node:22-bookworm
     container_name: task-time-node
-    user: "UID:-1000:{GID:-1000}"
+    user: "${UID:-1000}:${GID:-1000}"
     working_dir: /var/www
     volumes:
       - .:/var/www
