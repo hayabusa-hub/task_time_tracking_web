@@ -28,7 +28,10 @@ services:
       - .:/var/www
       - ./docker/nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
     depends_on:
-      - app
+      app:
+        condition: service_started
+      node:
+        condition: service_completed_successfully
     networks:
       - task-time
 
@@ -37,7 +40,7 @@ services:
     container_name: task-time-db
     restart: unless-stopped
     ports:
-      - "3306:3306"
+      - "3307:3306"
     environment:
       MYSQL_DATABASE: laravel
       MYSQL_USER: laravel
@@ -53,13 +56,28 @@ services:
       start_period: 20s
     networks:
       - task-time
+  node:
+    image: node:22-bookworm
+    container_name: task-time-node
+    user: "UID:-1000:{GID:-1000}"
+    working_dir: /var/www
+    volumes:
+      - .:/var/www
+      - node_modules:/var/www/node_modules
+    command: sh -c "npm install && npm run build"
+    networks:
+      - task-time
 
 volumes:
   dbdata:
     driver: local
   vendor:
     driver: local
+  node_modules:
+    driver: local
 
 networks:
   task-time:
     driver: bridge
+
+
